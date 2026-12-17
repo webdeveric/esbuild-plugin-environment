@@ -1,8 +1,30 @@
 import { build, type PluginBuild } from 'esbuild';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { trimIndentation } from '@webdeveric/utils/trimIndentation';
 
-import { environmentPlugin, PLUGIN_NAME } from './plugin.js';
+import { environmentPlugin, getEnvEntries, PLUGIN_NAME } from './plugin.js';
+
+describe('getEnvEntries()', () => {
+  beforeEach(() => {
+    vi.stubEnv('first', 'first');
+    vi.stubEnv('second', 'second');
+    vi.stubEnv('third', 'third');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('Returns an esbuild plugin', () => {
+    expect(getEnvEntries(['first', ['second', 'third'], { fourth: true }])).toMatchObject([
+      ['first', 'first'],
+      ['second', 'second'],
+      ['third', 'third'],
+      ['fourth', 'true'],
+    ]);
+  });
+});
 
 describe.concurrent('environmentPlugin()', () => {
   it('Returns an esbuild plugin', () => {
@@ -102,5 +124,33 @@ describe('Usage with esbuild', () => {
 
       expect(results.outputFiles.at(0)?.text.trim()).toBe('console.log("true");');
     });
+  });
+
+  it('Accepts many args', async () => {
+    const results = await build({
+      write: false,
+      stdin: {
+        contents: trimIndentation(`
+          console.log(process.env.ONE);
+          console.log(process.env.TWO);
+          console.log(process.env.THREE);
+          console.log(process.env.FOUR);
+        `),
+      },
+      plugins: [
+        environmentPlugin('ONE', ['TWO', 'THREE'], {
+          FOUR: '4',
+        }),
+      ],
+    });
+
+    expect(results.outputFiles.at(0)?.text.trim()).toBe(
+      trimIndentation(`
+        console.log("");
+        console.log("");
+        console.log("");
+        console.log("4");
+      `),
+    );
   });
 });
