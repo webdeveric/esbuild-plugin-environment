@@ -5,42 +5,73 @@
 ## Install
 
 ```sh
+pnpm add esbuild-plugin-environment -D
+```
+
+```sh
 npm install esbuild-plugin-environment -D
+```
+
+```sh
+yarn add esbuild-plugin-environment -D
 ```
 
 ## Usage
 
 Add the plugin to your esbuild `plugins`.
 
-Example `esbuild.config.cjs` file:
+Example `build.mjs` file:
 
 ```js
-const { environmentPlugin } = require('esbuild-plugin-environment');
+import { build } from 'esbuild';
+import { environmentPlugin } from 'esbuild-plugin-environment';
 
-module.exports = () => {
-  const config = {
-    bundle: true,
-    sourcemap: true,
-    platform: 'node',
-    target: 'es2022',
-    format: 'esm',
-    outputFileExtension: '.mjs',
-    environment: {},
-    concurrency: 4,
-    watch: {
-      pattern: ['./src/**'],
-      ignore: ['dist', 'node_modules'],
-    },
-    plugins: [
-      // process.env key => default value
-      environmentPlugin({
-        BUILD_TIMESTAMP: new Date().toISOString(),
-      }),
-      // Array of process.env keys
-      environmentPlugin(['PWD', 'npm_package_version']),
-    ],
-  };
-
-  return config;
+/** @satisfies {import('esbuild').BuildOptions} */
+const options = {
+  entryPoints: ['./src/main.ts'],
+  outdir: './dist',
+  platform: 'node',
+  target: `node${process.versions.node}`,
+  bundle: true,
+  format: 'esm',
+  outExtension: {
+    '.js': '.mjs',
+  },
+  packages: 'external',
+  plugins: [
+    environmentPlugin(['npm_package_name', 'npm_package_version']),
+    environmentPlugin({
+      example: 'default value',
+    }),
+  ],
 };
+
+await build(options);
 ```
+
+## API
+
+### `environmentPlugin(...data)`
+
+Creates an esbuild plugin that replaces `process.env.KEY` expressions in your code with string literals.
+
+Each argument can be:
+
+- A string: a `process.env` key.
+- An array of `process.env` keys.
+- An object mapping `process.env` keys to default values.
+
+You can mix argument types in a single call:
+
+```js
+environmentPlugin('NODE_ENV', ['npm_package_name', 'npm_package_version'], {
+  API_URL: 'http://localhost:3000',
+  DEBUG: false,
+});
+```
+
+Values are resolved as follows:
+
+- If the environment variable is set, its value is used.
+- Otherwise, the default value is used. Keys given as strings or in arrays default to an empty string.
+- All values are converted to strings, so `false` becomes `"false"` and `null` becomes `"null"`.
