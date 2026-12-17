@@ -32,9 +32,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # TODO: restore this step once pnpm audit signatures stops failing for `devEngines.runtime` with `Missing registry metadata`.
-      # - name: Verify registry signatures for installed packages
-      #   run: pnpm audit signatures
+      - name: Verify registry signatures for installed packages
+        run: pnpm audit signatures
 
       - name: Check spelling
         run: pnpm spellcheck
@@ -45,11 +44,14 @@ jobs:
       - name: Linting
         run: pnpm lint
 
-      - name: Testing
-        run: pnpm coverage
-
       - name: Building
         run: pnpm build
+
+      - name: Validate package exports
+        run: pnpm exec validate-package-exports --check --strict-module-type --reporter=github
+
+      - name: Testing
+        run: pnpm coverage
 
   tests:
     needs: core
@@ -70,6 +72,9 @@ jobs:
 
       - name: Install specific dependency versions
         run: pnpm add -D esbuild@${{ matrix.esbuild }}
+
+      - name: Verify registry signatures for installed packages
+        run: pnpm audit signatures
 
       - name: Test
         run: pnpm coverage
